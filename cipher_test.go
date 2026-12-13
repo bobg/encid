@@ -16,61 +16,61 @@ import (
 )
 
 var (
-	_ cipher.Block    = encid.DefaultCipher{}
-	_ encid.Encrypter = encid.DefaultCipher{}
-	_ encid.Decrypter = encid.DefaultCipher{}
+	_ cipher.Block    = encid.Cipher{}
+	_ encid.Encrypter = encid.Cipher{}
+	_ encid.Decrypter = encid.Cipher{}
 )
 
-func testCipherKey(seed byte) [encid.DefaultCipherKeySize]byte {
-	var key [encid.DefaultCipherKeySize]byte
+func testCipherKey(seed byte) [encid.CipherKeySize]byte {
+	var key [encid.CipherKeySize]byte
 	for i := range key {
 		key[i] = seed + byte(i)
 	}
 	return key
 }
 
-func TestDefaultCipherNewAndBlockSize(t *testing.T) {
-	c, err := encid.NewDefaultCipher(rand.Reader)
+func TestCipherNewAndBlockSize(t *testing.T) {
+	c, err := encid.NewCipher(rand.Reader)
 	if err != nil {
-		t.Fatalf("NewDefaultCipher(rand.Reader): %v", err)
+		t.Fatalf("NewCipher(rand.Reader): %v", err)
 	}
-	if got := c.BlockSize(); got != encid.DefaultCipherBlockSize {
-		t.Errorf("BlockSize() = %d, want %d", got, encid.DefaultCipherBlockSize)
+	if got := c.BlockSize(); got != encid.CipherBlockSize {
+		t.Errorf("BlockSize() = %d, want %d", got, encid.CipherBlockSize)
 	}
 
-	_, err = encid.NewDefaultCipher(bytes.NewReader(make([]byte, encid.DefaultCipherKeySize-1)))
+	_, err = encid.NewCipher(bytes.NewReader(make([]byte, encid.CipherKeySize-1)))
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
-		t.Errorf("NewDefaultCipher(short) error = %v, want %v", err, io.ErrUnexpectedEOF)
+		t.Errorf("NewCipher(short) error = %v, want %v", err, io.ErrUnexpectedEOF)
 	}
 
 	key := testCipherKey(3)
-	cFromBytes := encid.NewDefaultCipherFromBytes(key)
-	cFromSlice, err := encid.NewDefaultCipherFromSlice(key[:])
+	cFromBytes := encid.NewCipherFromKey(key)
+	cFromSlice, err := encid.NewCipherFromBytes(key[:])
 	if err != nil {
-		t.Fatalf("NewDefaultCipherFromSlice(valid): %v", err)
+		t.Fatalf("NewCipherFromSlice(valid): %v", err)
 	}
-	if cFromSlice.BlockSize() != encid.DefaultCipherBlockSize {
-		t.Errorf("NewDefaultCipherFromSlice BlockSize() = %d, want %d", cFromSlice.BlockSize(), encid.DefaultCipherBlockSize)
+	if cFromSlice.BlockSize() != encid.CipherBlockSize {
+		t.Errorf("NewCipherFromSlice BlockSize() = %d, want %d", cFromSlice.BlockSize(), encid.CipherBlockSize)
 	}
 
 	pt := []byte("0123456789ab")
-	ctBytes := make([]byte, encid.DefaultCipherBlockSize)
-	ctSlice := make([]byte, encid.DefaultCipherBlockSize)
+	ctBytes := make([]byte, encid.CipherBlockSize)
+	ctSlice := make([]byte, encid.CipherBlockSize)
 	cFromBytes.Encrypt(ctBytes, pt)
 	cFromSlice.Encrypt(ctSlice, pt)
 	if !bytes.Equal(ctBytes, ctSlice) {
-		t.Errorf("NewDefaultCipherFromSlice encrypted %x, want %x", ctSlice, ctBytes)
+		t.Errorf("NewCipherFromSlice encrypted %x, want %x", ctSlice, ctBytes)
 	}
 
 	for _, badLen := range []int{0, 16, 31, 33} {
-		if _, err := encid.NewDefaultCipherFromSlice(make([]byte, badLen)); err == nil {
-			t.Errorf("NewDefaultCipherFromSlice(len=%d) returned nil error, want error", badLen)
+		if _, err := encid.NewCipherFromBytes(make([]byte, badLen)); err == nil {
+			t.Errorf("NewCipherFromSlice(len=%d) returned nil error, want error", badLen)
 		}
 	}
 }
 
-func TestDefaultCipherRoundTrip(t *testing.T) {
-	c := encid.NewDefaultCipherFromBytes(testCipherKey(1))
+func TestCipherRoundTrip(t *testing.T) {
+	c := encid.NewCipherFromKey(testCipherKey(1))
 
 	inputs := [][]byte{
 		{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -78,15 +78,15 @@ func TestDefaultCipherRoundTrip(t *testing.T) {
 		{0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x10, 0x32, 0x54, 0x76},
 	}
 	for i := range 1000 {
-		var buf [encid.DefaultCipherBlockSize]byte
+		var buf [encid.CipherBlockSize]byte
 		binary.BigEndian.PutUint64(buf[4:], uint64(i+1))
 		inputs = append(inputs, buf[:])
 	}
 
-	seen := make(map[[encid.DefaultCipherBlockSize]byte]struct{}, len(inputs))
+	seen := make(map[[encid.CipherBlockSize]byte]struct{}, len(inputs))
 	for _, pt := range inputs {
-		ct1 := make([]byte, encid.DefaultCipherBlockSize)
-		ct2 := make([]byte, encid.DefaultCipherBlockSize)
+		ct1 := make([]byte, encid.CipherBlockSize)
+		ct2 := make([]byte, encid.CipherBlockSize)
 		c.Encrypt(ct1, pt)
 		c.Encrypt(ct2, pt)
 
@@ -94,22 +94,22 @@ func TestDefaultCipherRoundTrip(t *testing.T) {
 			t.Fatalf("Encrypt not deterministic for %x: %x != %x", pt, ct1, ct2)
 		}
 
-		var key [encid.DefaultCipherBlockSize]byte
+		var key [encid.CipherBlockSize]byte
 		copy(key[:], ct1)
 		if _, dup := seen[key]; dup {
 			t.Fatalf("duplicate ciphertext %x for distinct plaintext %x", ct1, pt)
 		}
 		seen[key] = struct{}{}
 
-		gotPT := make([]byte, encid.DefaultCipherBlockSize)
+		gotPT := make([]byte, encid.CipherBlockSize)
 		c.Decrypt(gotPT, ct1)
 		if !bytes.Equal(gotPT, pt) {
 			t.Fatalf("Decrypt(Encrypt(%x)) = %x", pt, gotPT)
 		}
 
 		// Verify Encrypt is also the inverse of Decrypt (arbitrary block decrypted then re-encrypted).
-		dec := make([]byte, encid.DefaultCipherBlockSize)
-		reenc := make([]byte, encid.DefaultCipherBlockSize)
+		dec := make([]byte, encid.CipherBlockSize)
+		reenc := make([]byte, encid.CipherBlockSize)
 		c.Decrypt(dec, pt)
 		c.Encrypt(reenc, dec)
 		if !bytes.Equal(reenc, pt) {
@@ -118,8 +118,8 @@ func TestDefaultCipherRoundTrip(t *testing.T) {
 	}
 }
 
-func TestDefaultCipherInPlaceAndLargeBuffers(t *testing.T) {
-	c := encid.NewDefaultCipherFromBytes(testCipherKey(7))
+func TestCipherInPlaceAndLargeBuffers(t *testing.T) {
+	c := encid.NewCipherFromKey(testCipherKey(7))
 	orig := []byte{0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xa0, 0xb0, 0xc0}
 
 	// In-place Encrypt and Decrypt.
@@ -142,7 +142,7 @@ func TestDefaultCipherInPlaceAndLargeBuffers(t *testing.T) {
 		t.Errorf("Encrypt modified trailing dst bytes: %x", dst[12:])
 	}
 
-	wantCT := make([]byte, encid.DefaultCipherBlockSize)
+	wantCT := make([]byte, encid.CipherBlockSize)
 	c.Encrypt(wantCT, orig)
 	if !bytes.Equal(dst[:12], wantCT) {
 		t.Errorf("Encrypt with larger src/dst produced %x, want %x", dst[:12], wantCT)
@@ -158,13 +158,13 @@ func TestDefaultCipherInPlaceAndLargeBuffers(t *testing.T) {
 	}
 }
 
-func TestDefaultCipherKeySeparation(t *testing.T) {
-	c1 := encid.NewDefaultCipherFromBytes(testCipherKey(1))
-	c2 := encid.NewDefaultCipherFromBytes(testCipherKey(2))
+func TestCipherKeySeparation(t *testing.T) {
+	c1 := encid.NewCipherFromKey(testCipherKey(1))
+	c2 := encid.NewCipherFromKey(testCipherKey(2))
 
 	pt := []byte("encidkey1234")
-	ct1 := make([]byte, encid.DefaultCipherBlockSize)
-	ct2 := make([]byte, encid.DefaultCipherBlockSize)
+	ct1 := make([]byte, encid.CipherBlockSize)
+	ct2 := make([]byte, encid.CipherBlockSize)
 	c1.Encrypt(ct1, pt)
 	c2.Encrypt(ct2, pt)
 
@@ -172,17 +172,17 @@ func TestDefaultCipherKeySeparation(t *testing.T) {
 		t.Fatalf("different keys produced identical ciphertext %x", ct1)
 	}
 
-	wrongPT := make([]byte, encid.DefaultCipherBlockSize)
+	wrongPT := make([]byte, encid.CipherBlockSize)
 	c2.Decrypt(wrongPT, ct1)
 	if bytes.Equal(wrongPT, pt) {
 		t.Fatalf("wrong key decrypted ciphertext back to original plaintext %x", pt)
 	}
 }
 
-func TestDefaultCipherAvalanche(t *testing.T) {
-	c := encid.NewDefaultCipherFromBytes(testCipherKey(42))
+func TestCipherAvalanche(t *testing.T) {
+	c := encid.NewCipherFromKey(testCipherKey(42))
 	pt := []byte{0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0, 0x11, 0x22, 0x33, 0x44}
-	ct := make([]byte, encid.DefaultCipherBlockSize)
+	ct := make([]byte, encid.CipherBlockSize)
 	c.Encrypt(ct, pt)
 
 	for _, bitPos := range []struct {
@@ -194,7 +194,7 @@ func TestDefaultCipherAvalanche(t *testing.T) {
 	} {
 		pt2 := append([]byte(nil), pt...)
 		pt2[bitPos.byteIdx] ^= bitPos.bitMask
-		ct2 := make([]byte, encid.DefaultCipherBlockSize)
+		ct2 := make([]byte, encid.CipherBlockSize)
 		c.Encrypt(ct2, pt2)
 
 		if bytes.Equal(ct[:6], ct2[:6]) {
@@ -206,7 +206,7 @@ func TestDefaultCipherAvalanche(t *testing.T) {
 	}
 }
 
-func TestDefaultCipherKnownAnswer(t *testing.T) {
+func TestCipherKnownAnswer(t *testing.T) {
 	key := testCipherKey(0xa0)
 	pt := []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c}
 
@@ -226,24 +226,24 @@ func TestDefaultCipherKnownAnswer(t *testing.T) {
 	}
 	wantCT := append(append([]byte(nil), r[:]...), l[:]...)
 
-	c := encid.NewDefaultCipherFromBytes(key)
-	gotCT := make([]byte, encid.DefaultCipherBlockSize)
+	c := encid.NewCipherFromKey(key)
+	gotCT := make([]byte, encid.CipherBlockSize)
 	c.Encrypt(gotCT, pt)
 	if !bytes.Equal(gotCT, wantCT) {
 		t.Fatalf("Encrypt() = %x, want %x", gotCT, wantCT)
 	}
 
-	gotPT := make([]byte, encid.DefaultCipherBlockSize)
+	gotPT := make([]byte, encid.CipherBlockSize)
 	c.Decrypt(gotPT, gotCT)
 	if !bytes.Equal(gotPT, pt) {
 		t.Fatalf("Decrypt() = %x, want %x", gotPT, pt)
 	}
 }
 
-func TestDefaultCipherPanicsOnShortBlocks(t *testing.T) {
-	c := encid.NewDefaultCipherFromBytes(testCipherKey(9))
-	full := make([]byte, encid.DefaultCipherBlockSize)
-	short := make([]byte, encid.DefaultCipherBlockSize-1)
+func TestCipherPanicsOnShortBlocks(t *testing.T) {
+	c := encid.NewCipherFromKey(testCipherKey(9))
+	full := make([]byte, encid.CipherBlockSize)
+	short := make([]byte, encid.CipherBlockSize-1)
 
 	cases := []struct {
 		name string
@@ -267,15 +267,15 @@ func TestDefaultCipherPanicsOnShortBlocks(t *testing.T) {
 	}
 }
 
-func TestDefaultCipherConcurrent(t *testing.T) {
-	c := encid.NewDefaultCipherFromBytes(testCipherKey(55))
+func TestCipherConcurrent(t *testing.T) {
+	c := encid.NewCipherFromKey(testCipherKey(55))
 	var wg sync.WaitGroup
 
 	for g := range 16 {
 		wg.Add(1)
 		go func(id int) {
 			defer wg.Done()
-			var pt, ct, dec [encid.DefaultCipherBlockSize]byte
+			var pt, ct, dec [encid.CipherBlockSize]byte
 			for i := range 50 {
 				binary.BigEndian.PutUint64(pt[4:], uint64(id*1000+i))
 				c.Encrypt(ct[:], pt[:])

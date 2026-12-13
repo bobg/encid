@@ -28,14 +28,14 @@ func TestKeyStore(t *testing.T, factory func(t *testing.T) KeyStoreTester) {
 }
 
 // TestKeyStoreCiphers executes [TestKeyStore] against each cipher tested by the suite
-// (AES and [encid.DefaultCipher]).
+// (AES and [encid.Cipher]).
 func TestKeyStoreCiphers(t *testing.T, factory func(t *testing.T, newcipher func([]byte) (cipher.Block, error)) KeyStoreTester) {
 	ciphers := []struct {
 		name      string
 		newcipher func([]byte) (cipher.Block, error)
 	}{
 		{name: "AES", newcipher: aes.NewCipher},
-		{name: "DefaultCipher", newcipher: encid.NewDefaultCipherFromSlice},
+		{name: "Cipher", newcipher: encid.NewCipherFromBytes},
 	}
 
 	for _, c := range ciphers {
@@ -64,7 +64,7 @@ func testNotFound(t *testing.T, ks KeyStoreTester) {
 func testNewKey(t *testing.T, ks KeyStoreTester) {
 	ctx := context.Background()
 
-	id, err := ks.NewKey(ctx, 1, encid.DefaultCipherKeySize)
+	id, err := ks.NewKey(ctx, 1, encid.CipherKeySize)
 	if err != nil {
 		t.Fatalf("NewKey: %s", err)
 	}
@@ -112,12 +112,12 @@ func testNewKey(t *testing.T, ks KeyStoreTester) {
 func testMultipleKeys(t *testing.T, ks KeyStoreTester) {
 	ctx := context.Background()
 
-	id1, err := ks.NewKey(ctx, 1, encid.DefaultCipherKeySize)
+	id1, err := ks.NewKey(ctx, 1, encid.CipherKeySize)
 	if err != nil {
 		t.Fatalf("NewKey 1: %s", err)
 	}
 
-	id2, err := ks.NewKey(ctx, 1, encid.DefaultCipherKeySize)
+	id2, err := ks.NewKey(ctx, 1, encid.CipherKeySize)
 	if err != nil {
 		t.Fatalf("NewKey 2: %s", err)
 	}
@@ -149,7 +149,7 @@ func testMultipleKeys(t *testing.T, ks KeyStoreTester) {
 		t.Errorf("got type %d, want 1", typ2)
 	}
 
-	id3, err := ks.NewKey(ctx, 2, encid.DefaultCipherKeySize)
+	id3, err := ks.NewKey(ctx, 2, encid.CipherKeySize)
 	if err != nil {
 		t.Fatalf("NewKey type 2: %s", err)
 	}
@@ -174,10 +174,10 @@ func testMultipleKeys(t *testing.T, ks KeyStoreTester) {
 func testEncodeDecode(t *testing.T, ks KeyStoreTester) {
 	ctx := context.Background()
 
-	if _, err := ks.NewKey(ctx, 1, encid.DefaultCipherKeySize); err != nil {
+	if _, err := ks.NewKey(ctx, 1, encid.CipherKeySize); err != nil {
 		t.Fatalf("NewKey 1: %s", err)
 	}
-	if _, err := ks.NewKey(ctx, 2, encid.DefaultCipherKeySize); err != nil {
+	if _, err := ks.NewKey(ctx, 2, encid.CipherKeySize); err != nil {
 		t.Fatalf("NewKey 2: %s", err)
 	}
 
