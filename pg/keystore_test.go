@@ -53,7 +53,7 @@ func getFreePort() uint32 {
 	return uint32(l.Addr().(*net.TCPAddr).Port)
 }
 
-func setupTestDB(t *testing.T) *KeyStore {
+func setupTestDB(t *testing.T, newcipher func([]byte) (cipher.Block, error)) *KeyStore {
 	t.Helper()
 
 	ctx := context.Background()
@@ -67,7 +67,7 @@ func setupTestDB(t *testing.T) *KeyStore {
 		t.Fatalf("resetting schema: %v", err)
 	}
 
-	ks, err := New(ctx, pgConnStr, aes.NewCipher)
+	ks, err := New(ctx, pgConnStr, newcipher)
 	if err != nil {
 		t.Fatalf("creating test keystore: %v", err)
 	}
@@ -81,8 +81,8 @@ func TestKeyStore(t *testing.T) {
 		t.Skip("Postgres connection not available")
 	}
 
-	testutil.TestKeyStore(t, func(t *testing.T) testutil.KeyStoreTester {
-		return setupTestDB(t)
+	testutil.TestKeyStoreCiphers(t, func(t *testing.T, newcipher func([]byte) (cipher.Block, error)) testutil.KeyStoreTester {
+		return setupTestDB(t, newcipher)
 	})
 }
 

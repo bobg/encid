@@ -1,8 +1,10 @@
 package testutil
 
 import (
+	"bytes"
 	"context"
 	"crypto/aes"
+	"crypto/cipher"
 	"errors"
 	"testing"
 
@@ -25,6 +27,26 @@ func TestKeyStore(t *testing.T, factory func(t *testing.T) KeyStoreTester) {
 	t.Run("Version", func(t *testing.T) { testVersion(t, factory(t)) })
 }
 
+// TestKeyStoreCiphers executes [TestKeyStore] against each cipher tested by the suite
+// (AES and [encid.Cipher]).
+func TestKeyStoreCiphers(t *testing.T, factory func(t *testing.T, newcipher func([]byte) (cipher.Block, error)) KeyStoreTester) {
+	ciphers := []struct {
+		name      string
+		newcipher func([]byte) (cipher.Block, error)
+	}{
+		{name: "AES", newcipher: aes.NewCipher},
+		{name: "Cipher", newcipher: encid.NewCipher},
+	}
+
+	for _, c := range ciphers {
+		t.Run(c.name, func(t *testing.T) {
+			TestKeyStore(t, func(t *testing.T) KeyStoreTester {
+				return factory(t, c.newcipher)
+			})
+		})
+	}
+}
+
 func testNotFound(t *testing.T, ks KeyStoreTester) {
 	ctx := context.Background()
 
@@ -42,7 +64,7 @@ func testNotFound(t *testing.T, ks KeyStoreTester) {
 func testNewKey(t *testing.T, ks KeyStoreTester) {
 	ctx := context.Background()
 
-	id, err := ks.NewKey(ctx, 1, aes.BlockSize)
+	id, err := ks.NewKey(ctx, 1, encid.CipherKeySize)
 	if err != nil {
 		t.Fatalf("NewKey: %s", err)
 	}
@@ -69,26 +91,33 @@ func testNewKey(t *testing.T, ks KeyStoreTester) {
 		t.Fatal("EncoderByType: got nil encrypter")
 	}
 
-	msg := []byte("0123456789abcdef")
+	if enc.BlockSize() != dec.BlockSize() {
+		t.Fatalf("enc.BlockSize() = %d != dec.BlockSize() = %d", enc.BlockSize(), dec.BlockSize())
+	}
+
+	msg := make([]byte, enc.BlockSize())
+	for i := range msg {
+		msg[i] = byte(i)
+	}
 	ciphertext := make([]byte, len(msg))
 	decrypted := make([]byte, len(msg))
 
 	enc.Encrypt(ciphertext, msg)
 	dec.Decrypt(decrypted, ciphertext)
-	if string(decrypted) != string(msg) {
-		t.Errorf("decrypted %q != original %q", decrypted, msg)
+	if !bytes.Equal(decrypted, msg) {
+		t.Errorf("decrypted %x != original %x", decrypted, msg)
 	}
 }
 
 func testMultipleKeys(t *testing.T, ks KeyStoreTester) {
 	ctx := context.Background()
 
-	id1, err := ks.NewKey(ctx, 1, aes.BlockSize)
+	id1, err := ks.NewKey(ctx, 1, encid.CipherKeySize)
 	if err != nil {
 		t.Fatalf("NewKey 1: %s", err)
 	}
 
-	id2, err := ks.NewKey(ctx, 1, aes.BlockSize)
+	id2, err := ks.NewKey(ctx, 1, encid.CipherKeySize)
 	if err != nil {
 		t.Fatalf("NewKey 2: %s", err)
 	}
@@ -120,7 +149,7 @@ func testMultipleKeys(t *testing.T, ks KeyStoreTester) {
 		t.Errorf("got type %d, want 1", typ2)
 	}
 
-	id3, err := ks.NewKey(ctx, 2, aes.BlockSize)
+	id3, err := ks.NewKey(ctx, 2, encid.CipherKeySize)
 	if err != nil {
 		t.Fatalf("NewKey type 2: %s", err)
 	}
@@ -145,10 +174,10 @@ func testMultipleKeys(t *testing.T, ks KeyStoreTester) {
 func testEncodeDecode(t *testing.T, ks KeyStoreTester) {
 	ctx := context.Background()
 
-	if _, err := ks.NewKey(ctx, 1, aes.BlockSize); err != nil {
+	if _, err := ks.NewKey(ctx, 1, encid.CipherKeySize); err != nil {
 		t.Fatalf("NewKey 1: %s", err)
 	}
-	if _, err := ks.NewKey(ctx, 2, aes.BlockSize); err != nil {
+	if _, err := ks.NewKey(ctx, 2, encid.CipherKeySize); err != nil {
 		t.Fatalf("NewKey 2: %s", err)
 	}
 

@@ -18,7 +18,7 @@ import (
 )
 
 func TestKeyStore(t *testing.T) {
-	testutil.TestKeyStore(t, func(t *testing.T) testutil.KeyStoreTester {
+	testutil.TestKeyStoreCiphers(t, func(t *testing.T, newcipher func([]byte) (cipher.Block, error)) testutil.KeyStoreTester {
 		tmpdir, err := os.MkdirTemp("", "keystore_test")
 		if err != nil {
 			t.Fatal(err)
@@ -27,7 +27,7 @@ func TestKeyStore(t *testing.T) {
 
 		ctx := context.Background()
 		filename := filepath.Join(tmpdir, "keystore.db")
-		ks, err := New(ctx, filename, aes.NewCipher)
+		ks, err := New(ctx, filename, newcipher)
 		if err != nil {
 			t.Fatal(err)
 		}
