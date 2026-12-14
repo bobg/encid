@@ -16,15 +16,15 @@ const (
 	CipherKeySize = 32
 )
 
-// Cipher is a 96-bit (12-byte) block cipher implemented as a 4-round Feistel network
-// using HMAC-SHA256 as the round function.
-// It implements [Encrypter], [Decrypter], and [crypto/cipher.Block].
+// Cipher is a 96-bit (12-byte) block cipher using a 4-round Feistel network
+// with HMAC-SHA256 as the round function.
+// It implements [crypto/cipher.Block] and therefore [Encrypter] and [Decrypter].
 type Cipher struct {
 	key [CipherKeySize]byte
 }
 
-// NewCipher creates a [Cipher] by reading a 32-byte key from r.
-func NewCipher(r io.Reader) (Cipher, error) {
+// NewCipherFromReader creates a [Cipher] by reading a 32-byte key from r.
+func NewCipherFromReader(r io.Reader) (Cipher, error) {
 	var result Cipher
 	_, err := io.ReadFull(r, result.key[:])
 	return result, err
@@ -35,9 +35,9 @@ func NewCipherFromKey(key [CipherKeySize]byte) Cipher {
 	return Cipher{key: key}
 }
 
-// NewCipherFromBytes creates a [Cipher] from a 32-byte key supplied as a byte slice.
+// NewCipher creates a [Cipher] from a 32-byte key supplied as a byte slice.
 // Its signature matches [crypto/aes.NewCipher] for use with keystore constructors.
-func NewCipherFromBytes(key []byte) (cipher.Block, error) {
+func NewCipher(key []byte) (cipher.Block, error) {
 	if len(key) != CipherKeySize {
 		return nil, fmt.Errorf("invalid key size %d (want %d)", len(key), CipherKeySize)
 	}

@@ -45,6 +45,11 @@ func New(ctx context.Context, connStr string, newcipher func([]byte) (cipher.Blo
 //
 // The newcipher function takes a key and returns a cipher for encrypting and decrypting.
 // If newcipher is nil, it defaults to [aes.NewCipher].
+// A better default is probably [encid.NewCipher],
+// but the AES default predates the introduction of encid.Cipher
+// and is retained for backward compatibility.
+// Callers are encouraged to consider using encid.NewCipher
+// instead of relying on the default.
 //
 // If migrationsTable is non-empty, it is used as the name of the table used to record applied schema migrations.
 // When empty, the default goose table name is used ("goose_db_version").
@@ -74,6 +79,11 @@ func NewSchema(ctx context.Context, connStr, migrationsTable string, newcipher f
 //
 // The newcipher function takes a key and returns a cipher for encrypting and decrypting.
 // If newcipher is nil, it defaults to [aes.NewCipher].
+// A better default is probably [encid.NewCipher],
+// but the AES default predates the introduction of encid.Cipher
+// and is retained for backward compatibility.
+// Callers are encouraged to consider using encid.NewCipher
+// instead of relying on the default.
 //
 // If the keystore is new (i.e., contains no keys),
 // the version number of the keystore is set to 2.
@@ -93,6 +103,11 @@ func NewFromDB(ctx context.Context, db *sql.DB, own bool, newcipher func([]byte)
 //
 // The newcipher function takes a key and returns a cipher for encrypting and decrypting.
 // If newcipher is nil, it defaults to [aes.NewCipher].
+// A better default is probably [encid.NewCipher],
+// but the AES default predates the introduction of encid.Cipher
+// and is retained for backward compatibility.
+// Callers are encouraged to consider using encid.NewCipher
+// instead of relying on the default.
 //
 // If migrationsTable is non-empty, it is used as the name of the table used to record applied schema migrations.
 // When empty, the default goose table name is used ("goose_db_version").

@@ -30,7 +30,7 @@ func testCipherKey(seed byte) [encid.CipherKeySize]byte {
 }
 
 func TestCipherNewAndBlockSize(t *testing.T) {
-	c, err := encid.NewCipher(rand.Reader)
+	c, err := encid.NewCipherFromReader(rand.Reader)
 	if err != nil {
 		t.Fatalf("NewCipher(rand.Reader): %v", err)
 	}
@@ -38,14 +38,14 @@ func TestCipherNewAndBlockSize(t *testing.T) {
 		t.Errorf("BlockSize() = %d, want %d", got, encid.CipherBlockSize)
 	}
 
-	_, err = encid.NewCipher(bytes.NewReader(make([]byte, encid.CipherKeySize-1)))
+	_, err = encid.NewCipherFromReader(bytes.NewReader(make([]byte, encid.CipherKeySize-1)))
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Errorf("NewCipher(short) error = %v, want %v", err, io.ErrUnexpectedEOF)
 	}
 
 	key := testCipherKey(3)
 	cFromBytes := encid.NewCipherFromKey(key)
-	cFromSlice, err := encid.NewCipherFromBytes(key[:])
+	cFromSlice, err := encid.NewCipher(key[:])
 	if err != nil {
 		t.Fatalf("NewCipherFromSlice(valid): %v", err)
 	}
@@ -63,7 +63,7 @@ func TestCipherNewAndBlockSize(t *testing.T) {
 	}
 
 	for _, badLen := range []int{0, 16, 31, 33} {
-		if _, err := encid.NewCipherFromBytes(make([]byte, badLen)); err == nil {
+		if _, err := encid.NewCipher(make([]byte, badLen)); err == nil {
 			t.Errorf("NewCipherFromSlice(len=%d) returned nil error, want error", badLen)
 		}
 	}

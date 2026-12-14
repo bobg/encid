@@ -35,7 +35,7 @@ func TestKeyStoreCiphers(t *testing.T, factory func(t *testing.T, newcipher func
 		newcipher func([]byte) (cipher.Block, error)
 	}{
 		{name: "AES", newcipher: aes.NewCipher},
-		{name: "Cipher", newcipher: encid.NewCipherFromBytes},
+		{name: "Cipher", newcipher: encid.NewCipher},
 	}
 
 	for _, c := range ciphers {
