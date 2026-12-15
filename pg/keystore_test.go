@@ -13,7 +13,7 @@ import (
 	"testing/fstest"
 
 	"github.com/bobg/errors"
-	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
+	embeddedpostgres "github.com/fergusstrange/embedded-postgres/v2"
 	"github.com/pressly/goose/v3"
 
 	"github.com/bobg/encid/v2/testutil"
